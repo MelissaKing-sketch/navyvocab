@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Word Mastery: Naval Voyage</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap');
+        
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: #1a365d;
+            color: #f7fafc;
+            margin: 0;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            background: #2a4365;
+            background-image: radial-gradient(#2c5282 1px, transparent 1px);
+            background-size: 40px 40px;
+        }
+
+        .ship {
+            position: absolute;
+            width: 60px;
+            height: 30px;
+            background: #cbd5e0;
+            border-radius: 40% 80% 80% 40% / 50%;
+            transition: transform 0.1s linear, left 0.5s ease-out, top 0.5s ease-out;
+            z-index: 10;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+            border: 2px solid #718096;
+        }
+
+        .ship::after {
+            content: '';
+            position: absolute;
+            top: 5px;
+            left: 15px;
+            width: 25px;
+            height: 18px;
+            background: #4a5568;
+            border-radius: 4px;
+        }
+
+        .target {
+            position: absolute;
+            width: 44px;
+            height: 44px;
+            background: #f56565;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            color: white;
+            animation: bob 2s infinite ease-in-out;
+            cursor: pointer;
+            z-index: 5;
+            border: 3px solid white;
+        }
+
+        @keyframes bob {
+            0%, 100% { transform: translateY(0) scale(1); box-shadow: 0 0 15px #f56565; }
+            50% { transform: translateY(-10px) scale(1.1); box-shadow: 0 0 30px #f56565; }
+        }
+
+        .modal {
+            background: rgba(255, 255, 255, 0.98);
+            color: #1a202c;
+            border-radius: 24px;
+            padding: 2.5rem;
+            max-width: 550px;
+            width: 90%;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+            z-index: 100;
+        }
+
+        .home-screen {
+            background: linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 2rem;
+            z-index: 200;
+        }
+
+        .level-card {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+        }
+
+        .level-card:hover {
+            transform: translateY(-8px);
+            background: #ffffff;
+            color: #1e3a8a;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- Home/Level Selection Screen -->
+    <div id="home-screen" class="fixed inset-0 home-screen">
+        <h1 class="text-6xl font-black mb-4 text-white drop-shadow-lg">NAVY VOYAGE</h1>
+        <p class="text-indigo-200 text-xl mb-12 max-w-md">Command your vessel and master the structural parts of language.</p>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 w-full max-w-4xl">
+            <div onclick="selectLevel(1)" class="level-card bg-white/10 backdrop-blur-md border-2 border-white/20 p-8 rounded-3xl text-white">
+                <div class="text-indigo-300 font-bold uppercase tracking-widest mb-2">Weekly Goal A</div>
+                <h2 class="text-3xl font-bold mb-4">Level 1</h2>
+                <p class="opacity-80">Prefixes & Suffixes (invisible, independent, decline, etc.)</p>
+            </div>
+            
+            <div onclick="selectLevel(2)" class="level-card bg-white/10 backdrop-blur-md border-2 border-white/20 p-8 rounded-3xl text-white">
+                <div class="text-indigo-300 font-bold uppercase tracking-widest mb-2">Weekly Goal B</div>
+                <h2 class="text-3xl font-bold mb-4">Level 2</h2>
+                <p class="opacity-80">Multi- & -Ize words (multicolor, modernize, regional, etc.)</p>
+            </div>
+        </div>
+        
+        <p class="mt-12 text-indigo-300 text-sm animate-pulse">Select a level to begin your mission</p>
+    </div>
+
+    <!-- Gameplay UI Overlay -->
+    <div id="gameplay-ui" class="hidden fixed top-6 left-6 z-50 flex gap-4 items-center">
+        <button onclick="exitToHome()" class="bg-white/10 hover:bg-white/20 backdrop-blur px-4 py-2 rounded-full border border-white/20 text-white font-bold transition-all">
+            🏠 Menu
+        </button>
+        <div class="bg-white/10 backdrop-blur px-6 py-2 rounded-full border border-white/20">
+            <span class="text-indigo-200 text-xs uppercase font-bold tracking-widest">Score</span>
+            <div id="score-display" class="text-xl font-bold">0</div>
+        </div>
+        <div id="mission-text" class="bg-indigo-600 px-6 py-2 rounded-full font-bold shadow-lg text-sm border border-indigo-400">
+            Level Active: <span id="active-level-name">...</span>
+        </div>
+    </div>
+
+    <!-- Ship -->
+    <div id="ship" class="ship hidden" style="left: 100px; top: 100px;"></div>
+
+    <!-- Targets -->
+    <div id="targets-layer"></div>
+
+    <!-- Modals -->
+    <div id="modal-overlay" class="fixed inset-0 bg-black/70 hidden flex items-center justify-center z-[100]">
+        <div id="modal-content" class="modal text-center"></div>
+    </div>
+
+    <div id="controls-hint" class="controls-hint hidden">
+        Use <b>Arrow Keys</b> or <b>Click</b> to navigate
+    </div>
+</div>
+
+<script>
+    const levels = {
+        1: [
+            { word: "invisible", prefix: "in-", pMean: "not", root: "vis", rMean: "see", suffix: "-ible", sMean: "can be", meaning: "Unable to be seen" },
+            { word: "independent", prefix: "in-", pMean: "not", root: "depend", rMean: "rely", suffix: "-ent", sMean: "state of", meaning: "Not relying on others" },
+            { word: "irreplaceable", prefix: "ir-", pMean: "not", root: "place", rMean: "put", suffix: "-able", sMean: "can be", meaning: "Cannot be replaced" },
+            { word: "irremovable", prefix: "ir-", pMean: "not", root: "move", rMean: "change position", suffix: "-able", sMean: "can be", meaning: "Cannot be taken away" },
+            { word: "declutter", prefix: "de-", pMean: "remove/down", root: "clutter", rMean: "mess", suffix: "", sMean: "", meaning: "To remove a mess" },
+            { word: "deflate", prefix: "de-", pMean: "remove/down", root: "flate", rMean: "blow/air", suffix: "", sMean: "", meaning: "To let air out" },
+            { word: "decline", prefix: "de-", root: "cline", pMean: "down", rMean: "lean/bend", suffix: "", sMean: "", meaning: "To move downwards or refuse" },
+            { word: "demolish", prefix: "de-", pMean: "remove/down", root: "molish", rMean: "build/structure", suffix: "", sMean: "", meaning: "To pull or knock down" },
+            { word: "explorer", prefix: "", pMean: "", root: "explore", rMean: "search", suffix: "-er", sMean: "person who", meaning: "A person who travels to new places" },
+            { word: "inventor", prefix: "", pMean: "", root: "invent", rMean: "create", suffix: "-or", sMean: "person who", meaning: "A person who creates new things" },
+            { word: "export", prefix: "ex-", pMean: "out", root: "port", rMean: "carry", suffix: "", sMean: "", meaning: "To send goods out of a country" },
+            { word: "examine", prefix: "", pMean: "", root: "examine", rMean: "check/test", suffix: "", sMean: "", meaning: "To look at something closely" }
+        ],
+        2: [
+            { word: "natural", prefix: "", pMean: "", root: "nature", rMean: "the world", suffix: "-al", sMean: "pertaining to", meaning: "Existing in or caused by nature" },
+            { word: "personal", prefix: "", pMean: "", root: "person", rMean: "human", suffix: "-al", sMean: "pertaining to", meaning: "Belonging to a particular individual" },
+            { word: "regional", prefix: "", pMean: "", root: "region", rMean: "area", suffix: "-al", sMean: "pertaining to", meaning: "Relating to a specific area" },
+            { word: "multicolor", prefix: "multi-", pMean: "many", root: "color", rMean: "hue", suffix: "", sMean: "", meaning: "Having many colors" },
+            { word: "multimedia", prefix: "multi-", pMean: "many", root: "media", rMean: "communication", suffix: "", sMean: "", meaning: "Using many forms of communication" },
+            { word: "multitask", prefix: "multi-", pMean: "many", root: "task", rMean: "job", suffix: "", sMean: "", meaning: "Dealing with many jobs at once" },
+            { word: "growing", prefix: "", pMean: "", root: "grow", rMean: "increase", suffix: "-ing", sMean: "action/state", meaning: "Increasing in size or amount" },
+            { word: "changing", prefix: "", pMean: "", root: "change", rMean: "become different", suffix: "-ing", sMean: "action/state", meaning: "Becoming different" },
+            { word: "improving", prefix: "", pMean: "", root: "improve", rMean: "make better", suffix: "-ing", sMean: "action/state", meaning: "Getting better over time" },
+            { word: "realize", prefix: "", pMean: "", root: "real", rMean: "actual", suffix: "-ize", sMean: "to make", meaning: "To become fully aware of" },
+            { word: "organize", prefix: "", pMean: "", root: "organ", rMean: "instrument", suffix: "-ize", sMean: "to make", meaning: "To arrange in a structured order" },
+            { word: "modernize", prefix: "", pMean: "", root: "modern", rMean: "recent", suffix: "-ize", sMean: "to make", meaning: "To bring up to date" }
+        ]
+    };
+
+    let currentLevel = 1;
+    let currentWordList = [];
+    let shipPos = { x: 100, y: 100, angle: 0 };
+    let score = 0;
+    let isModalOpen = false;
+    let isGameRunning = false;
+
+    const shipEl = document.getElementById('ship');
+    const container = document.getElementById('game-container');
+    const targetLayer = document.getElementById('targets-layer');
+    const modalOverlay = document.getElementById('modal-overlay');
+
+    function selectLevel(lvl) {
+        currentLevel = lvl;
+        currentWordList = levels[lvl];
+        score = 0;
+        document.getElementById('score-display').innerText = score;
+        document.getElementById('active-level-name').innerText = `Level ${lvl}`;
+        
+        document.getElementById('home-screen').classList.add('hidden');
+        document.getElementById('gameplay-ui').classList.remove('hidden');
+        document.getElementById('controls-hint').classList.remove('hidden');
+        shipEl.classList.remove('hidden');
+        
+        isGameRunning = true;
+        spawnTarget();
+        updateShipTransform();
+    }
+
+    function exitToHome() {
+        isGameRunning = false;
+        document.getElementById('home-screen').classList.remove('hidden');
+        document.getElementById('gameplay-ui').classList.add('hidden');
+        document.getElementById('controls-hint').classList.add('hidden');
+        shipEl.classList.add('hidden');
+        targetLayer.innerHTML = '';
+        closeModal();
+    }
+
+    function updateShipTransform() {
+        if (!isGameRunning) return;
+        shipEl.style.left = `${shipPos.x}px`;
+        shipEl.style.top = `${shipPos.y}px`;
+        shipEl.style.transform = `rotate(${shipPos.angle}deg)`;
+        checkCollision();
+    }
+
+    window.addEventListener('keydown', (e) => {
+        if (isModalOpen || !isGameRunning) return;
+        const speed = 25;
+        if (e.key === 'ArrowUp') { shipPos.y -= speed; shipPos.angle = 270; }
+        if (e.key === 'ArrowDown') { shipPos.y += speed; shipPos.angle = 90; }
+        if (e.key === 'ArrowLeft') { shipPos.x -= speed; shipPos.angle = 180; }
+        if (e.key === 'ArrowRight') { shipPos.x += speed; shipPos.angle = 0; }
+        
+        shipPos.x = Math.max(0, Math.min(window.innerWidth - 60, shipPos.x));
+        shipPos.y = Math.max(0, Math.min(window.innerHeight - 30, shipPos.y));
+        updateShipTransform();
+    });
+
+    container.addEventListener('click', (e) => {
+        if (isModalOpen || !isGameRunning || e.target.closest('.modal')) return;
+        const rect = container.getBoundingClientRect();
+        const targetX = e.clientX - rect.left - 30;
+        const targetY = e.clientY - rect.top - 15;
+        
+        shipPos.angle = Math.atan2(targetY - shipPos.y, targetX - shipPos.x) * 180 / Math.PI;
+        shipPos.x = targetX;
+        shipPos.y = targetY;
+        updateShipTransform();
+    });
+
+    function spawnTarget() {
+        if (!isGameRunning) return;
+        targetLayer.innerHTML = '';
+        const t = document.createElement('div');
+        t.className = 'target';
+        t.style.left = `${Math.random() * (window.innerWidth - 120) + 60}px`;
+        t.style.top = `${Math.random() * (window.innerHeight - 200) + 100}px`;
+        t.innerHTML = '⚓';
+        t.id = "active-target";
+        targetLayer.appendChild(t);
+    }
+
+    function checkCollision() {
+        const target = document.getElementById('active-target');
+        if (!target) return;
+        const tr = target.getBoundingClientRect();
+        const sr = shipEl.getBoundingClientRect();
+        const dist = Math.hypot((tr.x + 22) - (sr.x + 30), (tr.y + 22) - (sr.y + 15));
+        if (dist < 45) triggerQuestion();
+    }
+
+    function triggerQuestion() {
+        isModalOpen = true;
+        modalOverlay.classList.remove('hidden');
+        const wordObj = currentWordList[Math.floor(Math.random() * currentWordList.length)];
+        const type = Math.random() > 0.4 ? 'spelling' : 'analysis';
+        const content = document.getElementById('modal-content');
+        
+        if (type === 'spelling') {
+            content.innerHTML = `
+                <div class="mb-2 text-indigo-500 font-black text-xs uppercase tracking-tighter">NAVIGATOR'S LOG</div>
+                <h2 class="text-3xl font-bold mb-2">Spell the Word</h2>
+                <p class="text-gray-500 mb-6 font-medium italic">"${wordObj.meaning}"</p>
+                <input type="text" id="spellInput" autocomplete="off" class="w-full p-4 border-b-4 border-indigo-200 bg-indigo-50 rounded-t-xl text-center text-3xl font-bold uppercase mb-4 outline-none focus:border-indigo-600 transition-all">
+                <button onclick="checkSpelling('${wordObj.word}')" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-4 rounded-xl font-bold shadow-lg transform active:scale-95 transition-all">SUBMIT LOG</button>
+            `;
+            setTimeout(() => document.getElementById('spellInput').focus(), 100);
+        } else {
+            const parts = [];
+            if (wordObj.prefix) parts.push({ type: 'Prefix', val: wordObj.prefix, mean: wordObj.pMean });
+            parts.push({ type: 'Base Word', val: wordObj.root, mean: wordObj.rMean });
+            if (wordObj.suffix) parts.push({ type: 'Suffix', val: wordObj.suffix, mean: wordObj.sMean });
+            
+            const selected = parts[Math.floor(Math.random() * parts.length)];
+            const distractors = currentWordList.flatMap(w => [w.pMean, w.rMean, w.sMean]).filter(m => m && m !== selected.mean);
+            const options = [selected.mean, ...[...new Set(distractors)].sort(() => 0.5 - Math.random()).slice(0, 2)].sort(() => 0.5 - Math.random());
+
+            content.innerHTML = `
+                <div class="mb-2 text-emerald-500 font-black text-xs uppercase tracking-tighter">HULL INSPECTION</div>
+                <h2 class="text-2xl font-bold mb-2">Word Analysis: <span class="text-indigo-600">${wordObj.word}</span></h2>
+                <p class="mb-8 text-lg">What is the meaning of the <b>${selected.type}</b> <span class="bg-indigo-600 text-white px-3 py-1 rounded-md ml-1 font-bold">"${selected.val}"</span>?</p>
+                <div class="grid gap-4">
+                    ${options.map(opt => `<button onclick="checkAnalysis('${opt}', '${selected.mean}')" class="w-full p-5 border-2 border-gray-100 hover:border-indigo-500 hover:bg-indigo-50 rounded-2xl font-bold text-lg transition-all text-left flex justify-between"><span>${opt}</span> <span class="text-indigo-200">→</span></button>`).join('')}
+                </div>
+            `;
+        }
+    }
+
+    window.checkSpelling = function(correct) {
+        const input = document.getElementById('spellInput').value.trim().toLowerCase();
+        if (input === correct.toLowerCase()) success();
+        else fail(`Incorrect spelling. The word was <b class="text-red-600">${correct.toUpperCase()}</b>.`);
+    };
+
+    window.checkAnalysis = function(selected, correct) {
+        if (selected === correct) success();
+        else fail(`Chart error. That part means <b class="text-red-600">"${correct}"</b>.`);
+    };
+
+    function success() {
+        score += 20;
+        document.getElementById('score-display').innerText = score;
+        const content = document.getElementById('modal-content');
+        content.innerHTML = `
+            <div class="flex flex-col items-center py-6">
+                <div class="bg-emerald-100 text-emerald-600 p-6 rounded-full mb-4">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7" />
+                    </svg>
+                </div>
+                <h2 class="text-4xl text-emerald-600 font-black mb-2">MISSION SUCCESS</h2>
+                <p class="text-gray-500 font-medium">Anchor secured. Coordinates updated.</p>
+            </div>
+        `;
+        setTimeout(() => { closeModal(); spawnTarget(); }, 1800);
+    }
+
+    function fail(msg) {
+        const content = document.getElementById('modal-content');
+        content.innerHTML = `
+            <div class="flex flex-col items-center py-6">
+                <div class="bg-red-100 text-red-600 p-6 rounded-full mb-4">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </div>
+                <h2 class="text-4xl text-red-600 font-black mb-2">ROUGH SEAS</h2>
+                <div class="text-gray-600 font-medium mb-2">${msg}</div>
+                <p class="text-sm text-gray-400 italic">Course correction advised.</p>
+            </div>
+        `;
+        setTimeout(() => { closeModal(); spawnTarget(); }, 2800);
+    }
+
+    function closeModal() {
+        isModalOpen = false;
+        modalOverlay.classList.add('hidden');
+    }
+
+    // Initialize ship starting position
+    shipPos.x = window.innerWidth / 2 - 30;
+    shipPos.y = window.innerHeight / 2 - 15;
+</script>
+</body>
+</html>
